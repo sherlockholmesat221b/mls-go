@@ -1,0 +1,64 @@
+# Temporary: runs the mlspp cross 24 times against the patched image.
+name: mlspp cache ID check
+
+on:
+  push:
+    branches: [tmp/mlspp-id-check]
+
+permissions:
+  contents: read
+
+jobs:
+  cross:
+    name: mlspp cross x8 (${{ matrix.shard }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build mls-go images
+        uses: docker/bake-action@v7
+        with:
+          source: ./docker
+          files: docker-compose.yml
+          targets: mls-go,test-runner
+          load: true
+          allow: fs.read=..
+          set: |
+            *.cache-from=type=gha,scope=interop-cross-mlspp
+
+      - name: Build the patched mlspp image
+        uses: docker/build-push-action@v7
+        with:
+          context: docker
+          file: docker/Dockerfile.mlspp
+          load: true
+          tags: ghcr.io/thomas-vilte/mls-go/mlspp-interop:latest
+          cache-from: type=gha,scope=image-mlspp
+
+      - name: Run the mlspp cross 8 times
+        shell: bash
+        env:
+          CROSS_TARGET: mlspp
+        run: |
+          fails=0
+          for i in 1 2 3 4 5 6 7 8; do
+            if ./docker/run-interop.sh cross > "run-$i.log" 2>&1; then
+              echo "run $i: pass"
+            else
+              echo "run $i: FAIL"
+              fails=$((fails + 1))
+              grep -E '^FAIL:|"(error|failed_step_json)":' "run-$i.log" | head -10
+            fi
+            grep -E '^Summary:' "run-$i.log" || echo 'no summary'
+          done
+          echo "failed runs: $fails"
+          [ "$fails" -eq 0 ]
