@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### New API
+
+- `group.ExternalCommitWithOptions` takes join options. With `WithJoinExtensionHandlers`, an external joiner accepts a GroupContext extension of a type it has a handler for, as a joiner by Welcome already did (RFC 9420 §13.4): the handlers validate the GroupContext before the Commit is built, the LeafNode lists the type in its capabilities, and the new group keeps the handlers. The options that only apply to a Welcome return an error. `Client.ExternalJoin` passes the handlers of `WithExtensionHandler`, so a Client can now join by external commit a group with an application extension it handles.
+
 ## [v1.7.1] - 2026-12-11
 
 [v1.7.1]: https://github.com/thomas-vilte/mls-go/compare/v1.7.0...v1.7.1
